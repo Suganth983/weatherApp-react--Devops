@@ -1,48 +1,47 @@
 import React, { useState } from 'react';
 
+// Separate API call logic for easier testing/CI
+const fetchWeather = async (city, apiKey) => {
+  if (!city.trim()) return { error: 'Please enter a city name.' };
+
+  try {
+    const response = await fetch(
+      `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`
+    );
+    const data = await response.json();
+
+    if (response.ok) return { data };
+    return { error: data.message || 'City not found. Please try again.' };
+  } catch (error) {
+    console.error('API error:', error);
+    return { error: 'Error fetching data. Please try again later.' };
+  }
+};
+
 const WeatherApp = () => {
   const [city, setCity] = useState('');
   const [result, setResult] = useState('');
-  const apiKey = 'a886a6c2925b4a04277167327aa8d417'; // Your API key
+  const apiKey = process.env.REACT_APP_WEATHER_API_KEY; // Use env variable for CI/CD
 
-  const getWeather = async () => {
-    if (!city.trim()) {
-      setResult(<p>Please enter a city name.</p>);
-      return;
-    }
+  const handleGetWeather = async () => {
+    const { data, error } = await fetchWeather(city, apiKey);
 
-    console.log("Fetching weather for:", city);
-
-    try {
-      const response = await fetch(
-        `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`
+    if (error) {
+      setResult(<p>{error}</p>);
+    } else {
+      setResult(
+        <div>
+          <h3>{data.name}, {data.sys.country}</h3>
+          <p><strong>Temperature:</strong> {data.main.temp} °C</p>
+          <p><strong>Weather:</strong> {data.weather[0].description}</p>
+        </div>
       );
-
-      console.log("Response status:", response.status);
-
-      const data = await response.json();
-      console.log("Data received:", data);
-
-      if (data.cod === 200) {
-        setResult(
-          <div>
-            <h3>{data.name}, {data.sys.country}</h3>
-            <p><strong>Temperature:</strong> {data.main.temp} °C</p>
-            <p><strong>Weather:</strong> {data.weather[0].description}</p>
-          </div>
-        );
-      } else {
-        setResult(<p>City not found. Please try again.</p>);
-      }
-    } catch (error) {
-      setResult(<p>Error fetching data. Please try again later.</p>);
-      console.error("API error:", error);
     }
   };
 
   return (
     <div style={styles.container}>
-      <h1>Simple Weather App</h1>
+      <h1>Weather App</h1>
       <div style={styles.weatherContainer}>
         <input
           type="text"
@@ -51,7 +50,7 @@ const WeatherApp = () => {
           placeholder="Enter city"
           style={styles.input}
         />
-        <button onClick={getWeather} style={styles.button}>
+        <button onClick={handleGetWeather} style={styles.button}>
           Get Weather
         </button>
         <div>{result}</div>
